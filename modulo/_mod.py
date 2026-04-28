@@ -29,6 +29,15 @@ class mod:
     def __repr__(self):
         return f"{self.value} (mod {self.n})"
 
+    def __hash__(self):
+        return hash((self.value, self.n))
+
+    def __int__(self):
+        return int(self.value)
+
+    def __index__(self):
+        return int(self.value)
+
     def __eq__(self, other):
         if type(other) is mod:
             return self.value == other.value and self.n == other.n
