@@ -27,6 +27,20 @@ def _new_mod(value: object, n: object, n64: cython.ulonglong) -> object:
 
 
 @cython.cfunc
+@cython.inline
+def _pow_mod_u64(v: cython.ulonglong, e: cython.Py_ssize_t, n: cython.ulonglong) -> cython.ulonglong:
+    """Modular exponentiation in pure C. Requires v < n < 2^32 and e > 0.
+    Uses right-to-left binary method; all intermediates fit in uint64."""
+    result: cython.ulonglong = 1
+    while e > 0:
+        if e & 1:
+            result = result * v % n
+        v = v * v % n
+        e >>= 1
+    return result
+
+
+@cython.cfunc
 def _tower_pow_c(v: object, b: cython.Py_ssize_t, c: cython.Py_ssize_t,
                  n: object, n64: cython.ulonglong) -> object:
     """Raise v to b^c mod n: C-level outer loop, built-in pow() for inner step.
@@ -207,34 +221,51 @@ class mod:
         if type(exponent) is not int:
             raise TypeError("Exponent must be an integer.")
         n: object = self.n
+        nv: cython.ulonglong = self._n64
         if exponent > 2:  # Most common case first: large positive exponent
-            if _HAS_GMPY2:
-                return _new_mod(int(_gmpy2.powmod(self.value, exponent, n)), n, self._n64)
-            return _new_mod(pow(self.value, exponent, n), n, self._n64)
-        if exponent == 2:
-            nv: cython.ulonglong = self._n64
-            if nv:
-                av: cython.ulonglong = self.value
-                rv: cython.ulonglong = av * av % nv
+            if nv and exponent <= _MAXSIZE:
+                # Pure C modular exponentiation — fastest for n < 2^32
+                ev: cython.Py_ssize_t = exponent
+                vv: cython.ulonglong = self.value
+                rv: cython.ulonglong = _pow_mod_u64(vv, ev, nv)
                 r: object = rv
                 return _new_mod(r, n, nv)
+            if _HAS_GMPY2:
+                return _new_mod(int(_gmpy2.powmod(self.value, exponent, n)), n, nv)
+            return _new_mod(pow(self.value, exponent, n), n, nv)
+        if exponent == 2:
+            if nv:
+                av: cython.ulonglong = self.value
+                rv2: cython.ulonglong = av * av % nv
+                r2: object = rv2
+                return _new_mod(r2, n, nv)
             return _new_mod(self.value * self.value % n, n, 0)
         if exponent == 1:
-            return _new_mod(self.value, n, self._n64)
+            return _new_mod(self.value, n, nv)
         if exponent == 0:
-            return _new_mod(0 if n == 1 else 1, n, self._n64)
+            return _new_mod(0 if n == 1 else 1, n, nv)
         # exponent < 0: compute inverse then raise
         if _HAS_GMPY2:
             try:
                 inv: object = int(_gmpy2.invert(self.value, n))
             except ZeroDivisionError:
                 raise ValueError(f"{self.value} is not invertible modulo {n}.") from None
-            return _new_mod(int(_gmpy2.powmod(inv, -exponent, n)), n, self._n64)
+            if nv and -exponent <= _MAXSIZE:
+                ev2: cython.Py_ssize_t = -exponent
+                inv_v: cython.ulonglong = inv
+                r3: object = _pow_mod_u64(inv_v, ev2, nv)
+                return _new_mod(r3, n, nv)
+            return _new_mod(int(_gmpy2.powmod(inv, -exponent, n)), n, nv)
         try:
             inv: object = pow(self.value, -1, n)
         except ValueError:
             raise ValueError(f"{self.value} is not invertible modulo {n}.") from None
-        return _new_mod(pow(inv, -exponent, n), n, self._n64)
+        if nv and -exponent <= _MAXSIZE:
+            ev3: cython.Py_ssize_t = -exponent
+            inv_v2: cython.ulonglong = inv
+            r4: object = _pow_mod_u64(inv_v2, ev3, nv)
+            return _new_mod(r4, n, nv)
+        return _new_mod(pow(inv, -exponent, n), n, nv)
 
     def tower_pow(self, b: int, c: int) -> "mod":
         """Compute self^(b^c) mod n by raising to b exactly c times."""
