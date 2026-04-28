@@ -137,23 +137,28 @@ class mod:
         if type(exponent) is not int:
             raise TypeError("Exponent must be an integer.")
         n: object = self.n
-        if n == 1:
-            return _new_mod(0, n)
-        if exponent == 0:
-            return _new_mod(1, n)
-        if exponent == 1:
-            return _new_mod(self.value, n)
+        if exponent > 2:  # Most common case first: large positive exponent
+            if _HAS_GMPY2:
+                return _new_mod(int(_gmpy2.powmod(self.value, exponent, n)), n)
+            return _new_mod(pow(self.value, exponent, n), n)
         if exponent == 2:
             return _new_mod(self.value * self.value % n, n)
-        if exponent < 0:
-            try:
-                inv: object = pow(self.value, -1, n)
-            except ValueError:
-                raise ValueError(f"{self.value} is not invertible modulo {n}.") from None
-            return _new_mod(pow(inv, -exponent, n), n)
+        if exponent == 1:
+            return _new_mod(self.value, n)
+        if exponent == 0:
+            return _new_mod(0 if n == 1 else 1, n)
+        # exponent < 0: compute inverse then raise
         if _HAS_GMPY2:
-            return _new_mod(int(_gmpy2.powmod(self.value, exponent, n)), n)
-        return _new_mod(pow(self.value, exponent, n), n)
+            try:
+                inv: object = int(_gmpy2.invert(self.value, n))
+            except ZeroDivisionError:
+                raise ValueError(f"{self.value} is not invertible modulo {n}.") from None
+            return _new_mod(int(_gmpy2.powmod(inv, -exponent, n)), n)
+        try:
+            inv: object = pow(self.value, -1, n)
+        except ValueError:
+            raise ValueError(f"{self.value} is not invertible modulo {n}.") from None
+        return _new_mod(pow(inv, -exponent, n), n)
 
     def tower_pow(self, b: int, c: int) -> "mod":
         """Compute self^(b^c) mod n by raising to b exactly c times."""
