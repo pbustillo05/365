@@ -27,10 +27,21 @@ def _new_mod(value: object, n: object, n64: cython.ulonglong) -> object:
 
 
 @cython.cfunc
-def _tower_pow_c(v: object, b: cython.Py_ssize_t, c: cython.Py_ssize_t, n: object) -> object:
-    """Raise v to b^c mod n: C-level outer loop, built-in pow() for inner step."""
+def _tower_pow_c(v: object, b: cython.Py_ssize_t, c: cython.Py_ssize_t,
+                 n: object, n64: cython.ulonglong) -> object:
+    """Raise v to b^c mod n: C-level outer loop, built-in pow() for inner step.
+    When n64 != 0 (n < 2^32) the b==2 case runs entirely in C registers."""
     i: cython.Py_ssize_t
-    b_obj: object = b  # box once so pow() sees a Python int, not a C Py_ssize_t
+    if n64 and b == 2:
+        # Pure C squaring loop — no Python object allocation per step
+        vv: cython.ulonglong = v
+        for i in range(c):
+            vv = vv * vv % n64
+            if vv == 0 or vv == 1:
+                break
+        r: object = vv
+        return r
+    b_obj: object = b  # box once so pow() sees a Python int
     if b == 2:
         for i in range(c):
             v = v * v % n
@@ -255,7 +266,7 @@ class mod:
         if b <= _MAXSIZE and c <= _MAXSIZE:
             b_c: cython.Py_ssize_t = b
             c_c: cython.Py_ssize_t = c
-            return _new_mod(_tower_pow_c(self.value, b_c, c_c, n), n, self._n64)
+            return _new_mod(_tower_pow_c(self.value, b_c, c_c, n, self._n64), n, self._n64)
         v2: object = self.value
         for _ in range(c):
             v2 = pow(v2, b, n)
