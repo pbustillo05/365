@@ -121,10 +121,16 @@ class mod:
         n: object = self.n
         if n != other_mod.n:
             raise TypeError("Both operands must be mod objects with the same modulus.")
-        try:
-            inverse: object = pow(other_mod.value, -1, n)
-        except ValueError:
-            raise ValueError(f"{other_mod.value} is not invertible modulo {n}.") from None
+        if _HAS_GMPY2:
+            try:
+                inverse: object = int(_gmpy2.invert(other_mod.value, n))
+            except ZeroDivisionError:
+                raise ValueError(f"{other_mod.value} is not invertible modulo {n}.") from None
+        else:
+            try:
+                inverse: object = pow(other_mod.value, -1, n)
+            except ValueError:
+                raise ValueError(f"{other_mod.value} is not invertible modulo {n}.") from None
         return _new_mod(self.value * inverse % n, n)
 
     def __pow__(self, exponent: int):
@@ -192,6 +198,11 @@ class mod:
     def _inverse(self):
         """Return the multiplicative inverse modulo n, if it exists."""
         n: object = self.n
+        if _HAS_GMPY2:
+            try:
+                return _new_mod(int(_gmpy2.invert(self.value, n)), n)
+            except ZeroDivisionError:
+                raise ValueError(f"{self.value} is not invertible modulo {n}.") from None
         try:
             return _new_mod(pow(self.value, -1, n), n)
         except ValueError:
