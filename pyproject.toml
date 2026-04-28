@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "modulo"
+version = "0.2.0"
+description = "Integer modular arithmetic — mod class with fast exp, inverse, and tower-pow"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+fast = ["cython>=3.0", "gmpy2"]
+dev  = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["modulo*"]
+
+[tool.setuptools.package-data]
+modulo = ["py.typed"]

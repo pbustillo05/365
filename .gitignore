@@ -1,0 +1,41 @@
+# ── LLM feedback loop ─────────────────────────────────────────────────────────
+LLM_feedback/
+
+# ── Solutions / past semesters ────────────────────────────────────────────────
+spring_25/
+
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# ── Virtual environments ───────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+.env
+
+# ── Build artifacts ───────────────────────────────────────────────────────────
+build/
+dist/
+*.egg-info/
+*.egg
+*.so
+*.c            # Cython-generated C files
+
+# ── Jupyter ───────────────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+
+# ── OS / editor ───────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# ── Generated output ──────────────────────────────────────────────────────────
+output
+output.pkl
